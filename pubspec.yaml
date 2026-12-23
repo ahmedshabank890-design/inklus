@@ -45,8 +45,8 @@ dependencies:
   http: ^1.6.0
   # Repetición espaciada FSRS (paquete oficial, Dart puro, sin nativo).
   fsrs: ^2.0.1
-  # Lector de PDF: texto por página y marcador/índice del documento.
-  syncfusion_flutter_pdf: ^36.1.28
+  # Lector de PDF (MIT): PDFium para dibujar, texto e índice.
+  pdfrx: ^3.8.2
   archive: ^4.0.9
   share_plus: ^13.3.0
   google_mlkit_text_recognition: ^1.0.3

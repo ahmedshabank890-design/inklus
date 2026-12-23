@@ -2,8 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:printing/printing.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
+import 'package:pdfrx/pdfrx.dart';
 
 /// Una entrada del índice del PDF (marcadores del documento).
 class PdfOutlineEntry {
@@ -18,13 +17,10 @@ class PdfOutlineEntry {
 
 /// Un resultado de búsqueda dentro del documento.
 class PdfSearchHit {
-  const PdfSearchHit({required this.page, required this.snippet, required this.matchStart});
+  const PdfSearchHit({required this.page, required this.snippet});
 
   final int page;
   final String snippet;
-
-  /// Posición del término dentro de [snippet] (para resaltarlo).
-  final int matchStart;
 }
 
 /// Lee un PDF para el lector: páginas, índice y texto para buscar.
@@ -33,105 +29,68 @@ class PdfSearchHit {
 /// existe (esas páginas se siguen rasterizando igual para escribir encima);
 /// esto solo lee el archivo para mostrarlo.
 class PdfReaderDocument {
-  PdfReaderDocument._(this.path, this.bytes, this.pageCount, this.outline, this._texts);
+  PdfReaderDocument._(this.path, this.document);
 
   final String path;
-  final Uint8List bytes;
-  final int pageCount;
-  final List<PdfOutlineEntry> outline;
+  final PdfDocument document;
 
-  /// Texto de cada página, en minúsculas, para buscar sin repetir trabajo.
-  final List<String> _texts;
+  /// Texto ya leído, por página (se llena al buscar).
+  final Map<int, String> _texts = {};
 
-  /// Texto original de cada página (para enseñar el contexto del resultado).
-  final List<String> _rawTexts = [];
+  int get pageCount => document.pages.length;
 
   static Future<PdfReaderDocument> open(String path) async {
-    final bytes = await File(path).readAsBytes();
-    var pageCount = 0;
-    final outline = <PdfOutlineEntry>[];
-    final texts = <String>[];
-    final raw = <String>[];
+    final document = await PdfDocument.openFile(path);
+    return PdfReaderDocument._(path, document);
+  }
+
+  Future<void> dispose() => document.dispose();
+
+  /// Índice del documento (marcadores), aplanado con su nivel.
+  Future<List<PdfOutlineEntry>> outline() async {
+    final nodes = await document.loadOutline();
+    final out = <PdfOutlineEntry>[];
+    void walk(List<PdfOutlineNode> list, int level) {
+      if (level > 6) return;
+      for (final node in list) {
+        out.add(
+          PdfOutlineEntry(
+            title: node.title,
+            page: (node.dest?.pageNumber ?? 1) - 1,
+            level: level,
+          ),
+        );
+        walk(node.children, level + 1);
+      }
+    }
+
+    walk(nodes, 0);
+    return out;
+  }
+
+  /// Texto de una página (se guarda para no repetir el trabajo).
+  Future<String> textOf(int page) async {
+    final cached = _texts[page];
+    if (cached != null) return cached;
     try {
-      final doc = sf.PdfDocument(inputBytes: bytes);
-      pageCount = doc.pages.count;
-      final extractor = sf.PdfTextExtractor(doc);
-      for (var i = 0; i < pageCount; i++) {
-        String text;
-        try {
-          text = extractor.extractText(startPageIndex: i, endPageIndex: i);
-        } catch (error) {
-          debugPrint('PdfReaderDocument: texto de la página $i: $error');
-          text = '';
-        }
-        raw.add(text);
-        texts.add(text.toLowerCase());
-      }
-      _readBookmarks(doc, doc.bookmarks, outline, 0);
-      doc.dispose();
+      final text = await document.pages[page].loadText();
+      final value = text?.fullText ?? '';
+      _texts[page] = value;
+      return value;
     } catch (error) {
-      debugPrint('PdfReaderDocument.open: $error');
-    }
-    if (pageCount == 0) {
-      // Sin lector de estructura: al menos se puede hojear con el rasterizador.
-      pageCount = 1;
-    }
-    final result = PdfReaderDocument._(path, bytes, pageCount, outline, texts);
-    result._rawTexts.addAll(raw);
-    return result;
-  }
-
-  static void _readBookmarks(
-    sf.PdfDocument doc,
-    sf.PdfBookmarkBase bookmarks,
-    List<PdfOutlineEntry> out,
-    int level,
-  ) {
-    if (level > 6) return;
-    for (var i = 0; i < bookmarks.count; i++) {
-      final bookmark = bookmarks[i];
-      var page = 0;
-      try {
-        final destination = bookmark.destination;
-        final target = destination?.page;
-        if (target != null) {
-          final index = doc.pages.indexOf(target);
-          if (index > 0) page = index;
-        }
-      } catch (error) {
-        debugPrint('PdfReaderDocument: marcador sin página: $error');
-      }
-      out.add(PdfOutlineEntry(title: bookmark.title, page: page, level: level));
+      debugPrint('PdfReaderDocument.textOf($page): $error');
+      return '';
     }
   }
 
-  /// Dibuja una página como imagen PNG. El lector la cachea por página.
-  Future<Uint8List?> renderPage(int index, {double scale = 2}) async {
-    if (index < 0 || index >= pageCount) return null;
-    Uint8List? png;
-    try {
-      await for (final page in Printing.raster(
-        bytes,
-        pages: [index],
-        dpi: 72 * scale,
-      )) {
-        png = await page.toPng();
-        break;
-      }
-    } catch (error) {
-      debugPrint('PdfReaderDocument.renderPage($index): $error');
-    }
-    return png;
-  }
-
-  /// Busca [query] en todas las páginas. Sin distinguir mayúsculas ni acentos
-  /// de tamaño; devuelve como mucho [limit] resultados.
-  List<PdfSearchHit> search(String query, {int limit = 200}) {
+  /// Busca [query] en todas las páginas, sin distinguir mayúsculas.
+  Future<List<PdfSearchHit>> search(String query, {int limit = 200}) async {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return const [];
     final hits = <PdfSearchHit>[];
-    for (var i = 0; i < _texts.length && hits.length < limit; i++) {
-      final text = _rawTexts.length > i ? _rawTexts[i] : _texts[i];
+    for (var i = 0; i < pageCount && hits.length < limit; i++) {
+      final text = await textOf(i);
+      if (text.isEmpty) continue;
       final haystack = text.toLowerCase();
       var from = 0;
       while (hits.length < limit) {
@@ -139,12 +98,10 @@ class PdfReaderDocument {
         if (at < 0) break;
         final start = (at - 40).clamp(0, text.length);
         final end = (at + needle.length + 40).clamp(0, text.length);
-        final snippet = text.substring(start, end).replaceAll('\n', ' ').trim();
         hits.add(
           PdfSearchHit(
             page: i,
-            snippet: snippet,
-            matchStart: (at - start).clamp(0, snippet.length),
+            snippet: text.substring(start, end).replaceAll('\n', ' ').trim(),
           ),
         );
         from = at + needle.length;
@@ -153,7 +110,17 @@ class PdfReaderDocument {
     return hits;
   }
 
-  /// Texto de una página (vacío si no se pudo leer).
-  String textOf(int index) =>
-      index >= 0 && index < _rawTexts.length ? _rawTexts[index] : '';
+  /// Miniatura de una página como imagen, para la rejilla.
+  Future<PdfImage?> renderPage(int page, {int width = 220}) async {
+    if (page < 0 || page >= pageCount) return null;
+    try {
+      return await document.pages[page].render(width: width);
+    } catch (error) {
+      debugPrint('PdfReaderDocument.renderPage($page): $error');
+      return null;
+    }
+  }
+
+  /// Si el archivo sigue existiendo (por si se borra mientras se lee).
+  bool get exists => File(path).existsSync();
 }

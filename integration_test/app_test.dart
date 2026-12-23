@@ -20,6 +20,7 @@ import 'package:inklus/services/decks_service.dart';
 import 'package:inklus/services/study_timer_service.dart';
 import 'package:inklus/ui/canvas/drawing_canvas.dart';
 import 'package:inklus/ui/pdf_reader_screen.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -305,8 +306,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PdfReaderScreen(path: file.path)));
     await waitFor(tester, find.textContaining('Página 1 de 3'));
 
-    // La imagen de la página se dibuja de verdad.
-    await waitFor(tester, find.byType(Image));
+    // El visor está montado y dibuja el documento.
+    expect(find.byType(PdfViewer), findsOneWidget);
 
     // Zona derecha: página siguiente. Zona izquierda: anterior.
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;

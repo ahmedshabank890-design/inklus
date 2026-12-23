@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import 'dart:async';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../services/pdf_reader_service.dart';
 import 'theme/tokens.dart';
@@ -23,19 +23,12 @@ class PdfReaderScreen extends StatefulWidget {
 }
 
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
+  final PdfViewerController _controller = PdfViewerController();
+
   PdfReaderDocument? _document;
   String? _error;
-
-  late final PageController _pages = PageController();
   int _index = 0;
-  bool _chrome = true;
-
-  /// Imágenes ya dibujadas, por página.
-  final Map<int, Uint8List> _rendered = {};
-
-  /// Página ampliada con doble toque.
-  bool _zoomed = false;
-  final TransformationController _zoom = TransformationController();
+  int _pageCount = 0;
 
   @override
   void initState() {
@@ -45,8 +38,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   void dispose() {
-    _pages.dispose();
-    _zoom.dispose();
+    _document?.dispose();
     super.dispose();
   }
 
@@ -54,51 +46,29 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     try {
       final document = await PdfReaderDocument.open(widget.path);
       if (!mounted) return;
-      setState(() => _document = document);
-      unawaited(_render(0));
+      setState(() {
+        _document = document;
+        _pageCount = document.pageCount;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = '$error');
     }
   }
 
-  Future<void> _render(int index) async {
-    final document = _document;
-    if (document == null || _rendered.containsKey(index)) return;
-    final bytes = await document.renderPage(index);
-    if (!mounted || bytes == null) return;
-    setState(() => _rendered[index] = bytes);
-  }
-
-  void _goTo(int index) {
-    final document = _document;
-    if (document == null) return;
-    final target = index.clamp(0, document.pageCount - 1);
-    if (_pages.hasClients) {
-      _pages.jumpToPage(target);
-    }
-    setState(() {
-      _index = target;
-      _zoomed = false;
-      _zoom.value = Matrix4.identity();
-    });
-    _render(target);
-    _render(target + 1);
-  }
-
-  void _toggleZoom() {
-    setState(() {
-      _zoomed = !_zoomed;
-      _zoom.value = _zoomed
-          ? (Matrix4.identity()..scaleByDouble(2.2, 2.2, 2.2, 1))
-          : Matrix4.identity();
-    });
+  void _goTo(int page) {
+    if (_pageCount == 0) return;
+    final target = page.clamp(0, _pageCount - 1);
+    _controller.goToPage(pageNumber: target + 1);
+    setState(() => _index = target);
   }
 
   Future<void> _openContents() async {
     final document = _document;
     if (document == null) return;
-    if (document.outline.isEmpty) {
+    final entries = await document.outline();
+    if (!mounted) return;
+    if (entries.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Este PDF no trae índice.')),
       );
@@ -114,7 +84,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             padding: EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.sm),
             child: Text('Índice', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           ),
-          for (final entry in document.outline)
+          for (final entry in entries)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.only(
@@ -150,8 +120,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               child: GridView.builder(
                 padding: const EdgeInsets.all(Spacing.md),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 140,
-                  childAspectRatio: 0.72,
+                  maxCrossAxisExtent: 150,
+                  childAspectRatio: 0.7,
                   crossAxisSpacing: Spacing.md,
                   mainAxisSpacing: Spacing.md,
                 ),
@@ -174,9 +144,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                             ),
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: _rendered[i] != null
-                              ? Image.memory(_rendered[i]!, fit: BoxFit.cover)
-                              : _Thumb(document: document, index: i),
+                          child: _Thumb(document: document, index: i),
                         ),
                       ),
                       const SizedBox(height: Spacing.xs),
@@ -203,13 +171,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) {
-          final hits = controller.text.trim().isEmpty
-              ? const <PdfSearchHit>[]
-              : document.search(controller.text);
+          var hits = const <PdfSearchHit>[];
+          var searching = false;
+          final query = controller.text.trim();
+          if (query.isNotEmpty && !searching) {
+            searching = true;
+            document.search(query).then((found) {
+              if (context.mounted) setSheet(() => hits = found);
+            });
+          }
           return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
-            ),
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
             child: SizedBox(
               height: MediaQuery.of(context).size.height * 0.7,
               child: Column(
@@ -230,9 +202,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     child: hits.isEmpty
                         ? Center(
                             child: Text(
-                              controller.text.trim().isEmpty
+                              query.isEmpty
                                   ? 'Escribe algo para buscar'
-                                  : 'Sin resultados',
+                                  : (searching ? 'Buscando…' : 'Sin resultados'),
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
@@ -268,82 +240,90 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final document = _document;
-    final theme = Theme.of(context);
     final name = widget.title ?? widget.path.split('/').last;
     return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      appBar: _chrome
-          ? AppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (document != null)
-                    Text(
-                      'Página ${_index + 1} de ${document.pageCount}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Índice',
-                  icon: const Icon(Icons.toc_rounded),
-                  onPressed: document == null ? null : _openContents,
-                ),
-                IconButton(
-                  tooltip: 'Miniaturas',
-                  icon: const Icon(Icons.grid_view_rounded),
-                  onPressed: document == null ? null : _openThumbnails,
-                ),
-                IconButton(
-                  tooltip: 'Buscar',
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: document == null ? null : _openSearch,
-                ),
-              ],
-            )
-          : null,
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              _pageCount == 0
+                  ? 'Abriendo…'
+                  : 'Página ${_index + 1} de $_pageCount',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Índice',
+            icon: const Icon(Icons.toc_rounded),
+            onPressed: _document == null ? null : _openContents,
+          ),
+          IconButton(
+            tooltip: 'Miniaturas',
+            icon: const Icon(Icons.grid_view_rounded),
+            onPressed: _document == null ? null : _openThumbnails,
+          ),
+          IconButton(
+            tooltip: 'Buscar',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: _document == null ? null : _openSearch,
+          ),
+        ],
+      ),
       body: _error != null
-          ? Center(child: Padding(padding: const EdgeInsets.all(Spacing.xl), child: Text('No se pudo abrir el PDF.\n$_error')))
-          : document == null
-              ? const Center(child: CircularProgressIndicator())
-              : PageView.builder(
-                  controller: _pages,
-                  itemCount: document.pageCount,
-                  onPageChanged: (i) {
-                    setState(() {
-                      _index = i;
-                      _zoomed = false;
-                      _zoom.value = Matrix4.identity();
-                    });
-                    _render(i);
-                    _render(i + 1);
-                  },
-                  itemBuilder: (context, i) => _PageView(
-                    image: _rendered[i],
-                    document: document,
-                    index: i,
-                    zoom: _zoom,
-                    onTapZones: (position, size) {
-                      // Zonas: borde izquierdo = anterior, derecho = siguiente,
-                      // centro = mostrar u ocultar los mandos.
-                      final x = position.dx / size.width;
-                      if (x < 0.25 && i > 0) {
-                        _goTo(i - 1);
-                      } else if (x > 0.75 && i < document.pageCount - 1) {
-                        _goTo(i + 1);
-                      } else {
-                        setState(() => _chrome = !_chrome);
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(Spacing.xl),
+                child: Text('No se pudo abrir el PDF.\n$_error'),
+              ),
+            )
+          : Stack(
+              children: [
+                PdfViewer.file(
+                  widget.path,
+                  controller: _controller,
+                  params: PdfViewerParams(
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    onPageChanged: (page) {
+                      final index = (page ?? 1) - 1;
+                      if (index != _index && mounted) setState(() => _index = index);
+                    },
+                    onDocumentChanged: (document) {
+                      if (document != null && mounted) {
+                        setState(() => _pageCount = document.pages.length);
                       }
                     },
-                    onDoubleTap: _toggleZoom,
-                    onVisible: () => _render(i),
                   ),
                 ),
-      bottomNavigationBar: _chrome && document != null
-          ? BottomAppBar(
+                // Zonas para pasar de página sin salir del documento.
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 56,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => _goTo(_index - 1),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 56,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => _goTo(_index + 1),
+                  ),
+                ),
+              ],
+            ),
+      bottomNavigationBar: _pageCount == 0
+          ? null
+          : BottomAppBar(
               height: 56,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -353,68 +333,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     icon: const Icon(Icons.chevron_left_rounded),
                     onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
                   ),
-                  Text('${_index + 1} / ${document.pageCount}'),
+                  Text('${_index + 1} / $_pageCount'),
                   IconButton(
                     tooltip: 'Página siguiente',
                     icon: const Icon(Icons.chevron_right_rounded),
-                    onPressed: _index < document.pageCount - 1
-                        ? () => _goTo(_index + 1)
-                        : null,
+                    onPressed: _index < _pageCount - 1 ? () => _goTo(_index + 1) : null,
                   ),
                 ],
               ),
-            )
-          : null,
+            ),
     );
   }
 }
 
-/// Una página: imagen rasterizada, zoom con dos dedos y doble toque.
-class _PageView extends StatelessWidget {
-  const _PageView({
-    required this.image,
-    required this.document,
-    required this.index,
-    required this.zoom,
-    required this.onTapZones,
-    required this.onDoubleTap,
-    required this.onVisible,
-  });
-
-  final Uint8List? image;
-  final PdfReaderDocument document;
-  final int index;
-  final TransformationController zoom;
-  final void Function(Offset position, Size size) onTapZones;
-  final VoidCallback onDoubleTap;
-  final VoidCallback onVisible;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget page = image != null
-        ? Image.memory(image!, fit: BoxFit.contain, gaplessPlayback: true)
-        : const Center(child: CircularProgressIndicator());
-    page = InteractiveViewer(
-      transformationController: zoom,
-      minScale: 1,
-      maxScale: 5,
-      child: page,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (details) => onTapZones(
-          details.localPosition,
-          Size(constraints.maxWidth, constraints.maxHeight),
-        ),
-        onDoubleTap: onDoubleTap,
-        child: page,
-      ),
-    );
-  }
-}
-
-/// Miniatura bajo demanda (para la rejilla).
+/// Miniatura bajo demanda.
 class _Thumb extends StatefulWidget {
   const _Thumb({required this.document, required this.index});
 
@@ -426,7 +358,7 @@ class _Thumb extends StatefulWidget {
 }
 
 class _ThumbState extends State<_Thumb> {
-  Uint8List? _bytes;
+  ui.Image? _image;
 
   @override
   void initState() {
@@ -435,14 +367,19 @@ class _ThumbState extends State<_Thumb> {
   }
 
   Future<void> _load() async {
-    final bytes = await widget.document.renderPage(widget.index, scale: 0.35);
-    if (mounted) setState(() => _bytes = bytes);
+    final rendered = await widget.document.renderPage(widget.index);
+    final image = await rendered?.createImage();
+    if (mounted) setState(() => _image = image);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _bytes;
-    if (bytes == null) return const Center(child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)));
-    return Image.memory(bytes, fit: BoxFit.cover);
+    final image = _image;
+    if (image == null) {
+      return const Center(
+        child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    return RawImage(image: image, fit: BoxFit.cover);
   }
 }
