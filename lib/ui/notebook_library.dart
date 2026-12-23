@@ -316,6 +316,7 @@ class _NotebookLibraryScreenState extends State<NotebookLibraryScreen> {
       title: result.name,
       template: result.template,
       pages: [
+        ...result.packPages,
         for (final (i, b) in result.backgrounds.indexed)
           models.Page.background(
             name: '${i + 1}',

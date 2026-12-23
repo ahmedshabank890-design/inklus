@@ -9,7 +9,9 @@ import '../constants.dart';
 import '../l10n/l10n.dart';
 import '../models/folder.dart';
 import '../models/note.dart';
+import '../models/page.dart' as models;
 import '../models/template.dart';
+import '../services/notebook_packs.dart';
 import '../services/image_service.dart';
 import '../services/storage_service.dart';
 import '../services/study_modules.dart';
@@ -36,6 +38,7 @@ class CreateNotebookResult {
     this.sticker,
     this.folderId,
     this.backgrounds = const [],
+    this.packPages = const <models.Page>[],
   });
 
   final String name;
@@ -48,6 +51,9 @@ class CreateNotebookResult {
   final String? coverImagePath;
   final String? sticker;
   final String? folderId;
+
+  /// Páginas ya montadas de un cuaderno listo (packs de `assets/packs`).
+  final List<models.Page> packPages;
 
   /// Páginas de fondo (PDF o imágenes) para crear el cuaderno ya con ellas.
   final List<({String path, int width, int height})> backgrounds;
@@ -109,11 +115,23 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
 
   _Start _start = _Start.ink;
   TemplateType _paper = TemplateType.ruled;
+
+  /// Cuaderno listo elegido, si hay uno. Manda sobre el papel suelto.
+  NotebookPack? _pack;
+  List<NotebookPack> _packs = [];
   bool _infinite = true;
   List<({String path, int width, int height})> _backgrounds = [];
   String _fileName = '';
 
   bool get _editing => widget.editing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    NotebookPacks.load().then((packs) {
+      if (mounted) setState(() => _packs = packs);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -211,6 +229,9 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
         sticker: _sticker,
         folderId: _folderId,
         backgrounds: _backgrounds,
+        packPages: _pack == null
+            ? const []
+            : NotebookPacks.buildPages(_pack!, Localizations.localeOf(context).languageCode),
       ),
     );
   }
@@ -247,7 +268,10 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
                     _nameField(),
                     if (!_editing) ...[
                       _section(l.createWhat, _starts()),
-                      if (_start == _Start.ink) _section(l.createPaper, _papers()),
+                      if (_start == _Start.ink && _packs.isNotEmpty)
+                        _section('Cuadernos listos', _packChooser()),
+                      if (_start == _Start.ink && _pack == null)
+                        _section(l.createPaper, _papers()),
                     ],
                     _section(l.createCover, _cover()),
                     _section(l.createSticker, StickerPicker(selected: _sticker, onSelect: (s) => setState(() => _sticker = s))),
@@ -284,6 +308,24 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Cuadernos listos: cada uno crea el cuaderno con sus páginas ya montadas.
+  Widget _packChooser() {
+    final language = Localizations.localeOf(context).languageCode;
+    return Wrap(
+      spacing: Spacing.md,
+      runSpacing: Spacing.md,
+      children: [
+        for (final pack in _packs)
+          _PackCard(
+            pack: pack,
+            language: language,
+            selected: _pack?.id == pack.id,
+            onTap: () => setState(() => _pack = _pack?.id == pack.id ? null : pack),
+          ),
+      ],
     );
   }
 
@@ -539,6 +581,85 @@ class _StartCard extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Tarjeta de un cuaderno listo en la pantalla de crear cuaderno.
+class _PackCard extends StatelessWidget {
+  const _PackCard({
+    required this.pack,
+    required this.language,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final NotebookPack pack;
+  final String language;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 240,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: Radii.mdAll,
+        child: Container(
+          padding: const EdgeInsets.all(Spacing.md),
+          decoration: BoxDecoration(
+            borderRadius: Radii.mdAll,
+            border: Border.all(
+              color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+            color: selected ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    switch (pack.icon) {
+                      'calendar' => Icons.calendar_month_outlined,
+                      'grid' => Icons.grid_on_outlined,
+                      'chart' => Icons.insights_outlined,
+                      _ => Icons.menu_book_outlined,
+                    },
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                  Expanded(
+                    child: Text(
+                      pack.name(language),
+                      style: theme.textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Spacing.xs),
+              Text(
+                pack.description(language),
+                style: theme.textTheme.bodySmall,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: Spacing.xs),
+              Text(
+                '${pack.pages.length} páginas',
+                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline),
+              ),
+            ],
           ),
         ),
       ),

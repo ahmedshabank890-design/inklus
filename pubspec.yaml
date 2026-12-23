@@ -89,6 +89,7 @@ flutter:
   # third_party_licenses/CC-BY-streamline-freehand.txt).
   assets:
     - assets/stickers/
+    - assets/packs/
     - third_party_licenses/
 
   # Fuentes para las cajas de texto (licencia OFL: third_party_licenses/).

@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "note": "Cuadernos listos. Cada pack describe sus páginas y cada página su plantilla de fondo y sus cajas de texto. Añadir un pack nuevo es añadir un objeto aquí, sin tocar código.",
+  "packs": [
+    {
+      "id": "weekly",
+      "icon": "calendar",
+      "names": { "es": "Plan semanal", "ar": "الخطة الأسبوعية" },
+      "descriptions": {
+        "es": "Una semana por página, con espacio para tareas y un bloque de prioridades.",
+        "ar": "أسبوع في صفحة واحدة، مع مساحة للمهام ومربع للأولويات."
+      },
+      "pages": [
+        {
+          "template": "sheet",
+          "name": { "es": "Semana", "ar": "الأسبوع" },
+          "items": [
+            { "text": { "es": "Plan de la semana", "ar": "خطة الأسبوع" }, "x": 595, "y": 90, "width": 900, "size": 44, "bold": true },
+            { "text": { "es": "Prioridades", "ar": "الأولويات" }, "x": 300, "y": 190, "width": 420, "size": 26, "bold": true },
+            { "text": { "es": "1.\n2.\n3.", "ar": "١.\n٢.\n٣." }, "x": 300, "y": 300, "width": 420, "size": 24 },
+            { "text": { "es": "Lunes", "ar": "الاثنين" }, "x": 150, "y": 520, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Martes", "ar": "الثلاثاء" }, "x": 440, "y": 520, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Miércoles", "ar": "الأربعاء" }, "x": 730, "y": 520, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Jueves", "ar": "الخميس" }, "x": 1020, "y": 520, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Viernes", "ar": "الجمعة" }, "x": 150, "y": 1090, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Sábado", "ar": "السبت" }, "x": 440, "y": 1090, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Domingo", "ar": "الأحد" }, "x": 730, "y": 1090, "width": 240, "size": 26, "bold": true },
+            { "text": { "es": "Notas de la semana", "ar": "ملاحظات الأسبوع" }, "x": 1020, "y": 1090, "width": 240, "size": 24, "bold": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "time",
+      "icon": "grid",
+      "names": { "es": "Gestión del tiempo", "ar": "إدارة الوقت" },
+      "descriptions": {
+        "es": "Rejilla semanal para bloques de estudio y una página de objetivos con horas dedicadas.",
+        "ar": "شبكة أسبوعية لبلوكات الدراسة وصفحة للأهداف مع الساعات المنجزة."
+      },
+      "pages": [
+        {
+          "template": "grid",
+          "name": { "es": "Rejilla semanal", "ar": "الشبكة الأسبوعية" },
+          "items": [
+            { "text": { "es": "Bloques de estudio", "ar": "بلوكات الدراسة" }, "x": 595, "y": 80, "width": 900, "size": 40, "bold": true },
+            { "text": { "es": "08:00", "ar": "٠٨:٠٠" }, "x": 90, "y": 210, "width": 130, "size": 20 },
+            { "text": { "es": "10:00", "ar": "١٠:٠٠" }, "x": 90, "y": 430, "width": 130, "size": 20 },
+            { "text": { "es": "12:00", "ar": "١٢:٠٠" }, "x": 90, "y": 650, "width": 130, "size": 20 },
+            { "text": { "es": "16:00", "ar": "١٦:٠٠" }, "x": 90, "y": 870, "width": 130, "size": 20 },
+            { "text": { "es": "18:00", "ar": "١٨:٠٠" }, "x": 90, "y": 1090, "width": 130, "size": 20 },
+            { "text": { "es": "20:00", "ar": "٢٠:٠٠" }, "x": 90, "y": 1310, "width": 130, "size": 20 }
+          ]
+        },
+        {
+          "template": "ruled",
+          "name": { "es": "Objetivos y horas", "ar": "الأهداف والساعات" },
+          "items": [
+            { "text": { "es": "Objetivos de la semana", "ar": "أهداف الأسبوع" }, "x": 595, "y": 90, "width": 900, "size": 40, "bold": true },
+            { "text": { "es": "1.\n2.\n3.", "ar": "١.\n٢.\n٣." }, "x": 595, "y": 300, "width": 900, "size": 26 },
+            { "text": { "es": "Horas dedicadas", "ar": "الساعات المنجزة" }, "x": 595, "y": 620, "width": 900, "size": 32, "bold": true },
+            { "text": { "es": "Materia          horas\n\n\n\n", "ar": "المادة          الساعات\n\n\n\n" }, "x": 595, "y": 900, "width": 900, "size": 24 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "subject",
+      "icon": "book",
+      "names": { "es": "Cuaderno de materia", "ar": "دفتر المادة" },
+      "descriptions": {
+        "es": "Portada, índice, hoja de apuntes de clase y hoja de repaso.",
+        "ar": "غلاف وفهرس وصفحة ملاحظات المحاضرة وصفحة مراجعة."
+      },
+      "pages": [
+        {
+          "template": "sheet",
+          "name": { "es": "Portada", "ar": "الغلاف" },
+          "items": [
+            { "text": { "es": "Materia", "ar": "المادة" }, "x": 595, "y": 700, "width": 900, "size": 64, "bold": true },
+            { "text": { "es": "Curso 20__ / 20__", "ar": "العام الدراسي ٢٠__ / ٢٠__" }, "x": 595, "y": 820, "width": 900, "size": 28 }
+          ]
+        },
+        {
+          "template": "ruled",
+          "name": { "es": "Índice", "ar": "الفهرس" },
+          "items": [
+            { "text": { "es": "Índice", "ar": "الفهرس" }, "x": 595, "y": 100, "width": 900, "size": 44, "bold": true },
+            { "text": { "es": "Tema                              página\n\n\n\n\n\n\n\n", "ar": "الموضوع                              الصفحة\n\n\n\n\n\n\n\n" }, "x": 595, "y": 500, "width": 900, "size": 24 }
+          ]
+        },
+        {
+          "template": "cornell",
+          "name": { "es": "Apuntes de clase", "ar": "ملاحظات المحاضرة" },
+          "items": [
+            { "text": { "es": "Apuntes", "ar": "الملاحظات" }, "x": 595, "y": 80, "width": 900, "size": 34, "bold": true },
+            { "text": { "es": "Ideas clave", "ar": "أفكار رئيسية" }, "x": 220, "y": 260, "width": 300, "size": 22, "bold": true },
+            { "text": { "es": "Resumen", "ar": "الخلاصة" }, "x": 595, "y": 1400, "width": 900, "size": 22, "bold": true }
+          ]
+        },
+        {
+          "template": "ruled",
+          "name": { "es": "Repaso", "ar": "المراجعة" },
+          "items": [
+            { "text": { "es": "Hoja de repaso", "ar": "صفحة المراجعة" }, "x": 595, "y": 90, "width": 900, "size": 40, "bold": true },
+            { "text": { "es": "Qué sé bien", "ar": "ما أتقنه" }, "x": 595, "y": 220, "width": 900, "size": 26, "bold": true },
+            { "text": { "es": "Qué me falta", "ar": "ما ينقصني" }, "x": 595, "y": 700, "width": 900, "size": 26, "bold": true },
+            { "text": { "es": "Preguntas para clase", "ar": "أسئلة للمحاضرة" }, "x": 595, "y": 1180, "width": 900, "size": 26, "bold": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracker",
+      "icon": "chart",
+      "names": { "es": "Seguimiento de estudio", "ar": "متابعة الدراسة" },
+      "descriptions": {
+        "es": "Página de hábitos con racha y registro mensual de días estudiados.",
+        "ar": "صفحة عادات مع سلسلة الأيام وسجل شهري لأيام الدراسة."
+      },
+      "pages": [
+        {
+          "template": "grid",
+          "name": { "es": "Hábitos", "ar": "العادات" },
+          "items": [
+            { "text": { "es": "Hábitos y racha", "ar": "العادات والسلسلة" }, "x": 595, "y": 80, "width": 900, "size": 40, "bold": true },
+            { "text": { "es": "L   M   X   J   V   S   D", "ar": "ن   ث   ر   خ   ج   س   ح" }, "x": 595, "y": 200, "width": 900, "size": 26, "bold": true },
+            { "text": { "es": "Estudiar\nLeer\nRepasar\nEjercicios", "ar": "الدراسة\nالقراءة\nالمراجعة\nالتمارين" }, "x": 300, "y": 480, "width": 420, "size": 24 },
+            { "text": { "es": "Racha actual: ____ días", "ar": "السلسلة الحالية: ____ يوم" }, "x": 595, "y": 1100, "width": 900, "size": 28, "bold": true },
+            { "text": { "es": "Mejor racha: ____ días", "ar": "أفضل سلسلة: ____ يوم" }, "x": 595, "y": 1180, "width": 900, "size": 28 }
+          ]
+        },
+        {
+          "template": "sheet",
+          "name": { "es": "Registro mensual", "ar": "السجل الشهري" },
+          "items": [
+            { "text": { "es": "Registro del mes", "ar": "سجل الشهر" }, "x": 595, "y": 90, "width": 900, "size": 40, "bold": true },
+            { "text": { "es": "Día     materia     horas     hecho", "ar": "اليوم     المادة     الساعات     تم" }, "x": 595, "y": 200, "width": 900, "size": 24, "bold": true },
+            { "text": { "es": "\n\n\n\n\n\n\n\n\n\n\n", "ar": "\n\n\n\n\n\n\n\n\n\n\n" }, "x": 595, "y": 800, "width": 900, "size": 22 }
+          ]
+        }
+      ]
+    }
+  ]
+}
