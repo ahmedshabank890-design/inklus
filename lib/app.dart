@@ -21,6 +21,9 @@ class InklusApp extends StatefulWidget {
 
   final Locale? locale;
 
+  /// Navegador raíz: lo usa el arranque de capturas (`lib/dev/shot_entry.dart`).
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   State<InklusApp> createState() => _InklusAppState();
 }
@@ -49,6 +52,7 @@ class _InklusAppState extends State<InklusApp> {
       valueListenable: ThemeModeController.mode,
       builder: (context, themeMode, _) => MaterialApp(
       title: 'Inklus',
+      navigatorKey: InklusApp.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

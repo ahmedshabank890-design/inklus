@@ -240,6 +240,48 @@ void main() {
     expect(File('${data.path}/decks.json').existsSync(), isTrue);
   });
 
+
+  testWidgets('papel del cuaderno: se aplica a todas las páginas y se recuerda', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const InklusApp(locale: Locale('es')));
+    await waitFor(tester, find.text('Saltar'));
+    await tester.tap(find.text('Saltar'));
+    await waitFor(tester, find.text('Mis cuadernos'));
+
+    // 1. Un cuaderno nuevo con su primera hoja.
+    await tester.tap(find.text('Nuevo cuaderno'));
+    await waitFor(tester, find.text('¿Con qué empiezas?'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Crear cuaderno').last);
+    await waitFor(tester, find.byType(DrawingCanvas));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    // 2. Menú ⋮ → Plantilla… → aplicar a todas las páginas.
+    await tester.tap(find.byTooltip('Más opciones'));
+    await waitFor(tester, find.text('Plantilla…'));
+    await tester.tap(find.text('Plantilla…'));
+    await waitFor(tester, find.text('Aplicar este papel a todas las páginas'));
+    await tester.tap(find.text('Aplicar este papel a todas las páginas'));
+    await tester.pump(const Duration(milliseconds: 800));
+
+    // 3. Vuelta a la biblioteca: el cuaderno guarda su papel.
+    await tester.tap(find.byTooltip('Volver a la biblioteca'));
+    await waitFor(tester, find.text('Cuaderno 1'));
+
+    final storage = StorageService.instance;
+    final metas = await storage.loadIndex();
+    final notebook = (await storage.loadNotebook(metas.single.id))!;
+    expect(notebook.defaultTemplate, isNotNull);
+    final pages = notebook.notes.single.pages;
+    expect(pages, isNotEmpty);
+    for (final page in pages) {
+      expect(page.template.type, notebook.defaultTemplate!.type);
+    }
+    expect(File('${data.path}/notebooks').existsSync(), isTrue);
+  });
+
   // El rasterizado de PDF necesita el plugin nativo: solo corre aquí.
   testWidgets('un PDF de 2 páginas se rasteriza y uno dañado avisa', (tester) async {
     final doc = pw.Document();

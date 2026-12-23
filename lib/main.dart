@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'dev/shot_entry.dart';
 import 'ui/notebook_library.dart' show launchFiles;
 import 'services/error_log.dart';
 
@@ -49,6 +50,7 @@ void main(List<String> args) {
       };
 
       runApp(const InklusApp());
+      unawaited(maybeOpenShotScreen());
     },
     (error, stackTrace) {
       debugPrint('Uncaught exception: $error');

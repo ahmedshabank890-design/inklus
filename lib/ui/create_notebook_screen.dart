@@ -128,9 +128,11 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
   @override
   void initState() {
     super.initState();
-    NotebookPacks.load().then((packs) {
-      if (mounted) setState(() => _packs = packs);
-    });
+    if (kShowNotebookPacks) {
+      NotebookPacks.load().then((packs) {
+        if (mounted) setState(() => _packs = packs);
+      });
+    }
   }
 
   @override
@@ -271,7 +273,7 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
                     _nameField(),
                     if (!_editing) ...[
                       _section(l.createWhat, _starts()),
-                      if (_start == _Start.ink && _packs.isNotEmpty)
+                      if (kShowNotebookPacks && _start == _Start.ink && _packs.isNotEmpty)
                         _section('Cuadernos listos', _packChooser()),
                       if (_start == _Start.ink && _pack == null)
                         _section(l.createPaper, _papers()),

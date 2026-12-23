@@ -82,6 +82,13 @@ class PackItem {
 }
 
 /// Carga los packs y los convierte en páginas de verdad.
+/// Interruptor de la función «Cuadernos listos».
+///
+/// Apagado: el código y los datos siguen aquí, pero la pantalla de crear
+/// cuaderno no ofrece ningún cuaderno listo (los mazos todavía no traen sus
+/// plantillas de imagen, así que elegirlos daría una página en blanco).
+const bool kShowNotebookPacks = false;
+
 abstract final class NotebookPacks {
   static List<NotebookPack>? _cache;
 
