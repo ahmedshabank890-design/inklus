@@ -214,9 +214,14 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
     }
   }
 
-  void _done() {
+  Future<void> _done() async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    final pack = _pack;
+    final packPages = pack == null
+        ? const <models.Page>[]
+        : await NotebookPacks.buildPages(pack, Localizations.localeOf(context).languageCode);
+    if (!mounted) return;
     Navigator.pop(
       context,
       CreateNotebookResult(
@@ -229,9 +234,7 @@ class _CreateNotebookScreenState extends State<CreateNotebookScreen> {
         sticker: _sticker,
         folderId: _folderId,
         backgrounds: _backgrounds,
-        packPages: _pack == null
-            ? const []
-            : NotebookPacks.buildPages(_pack!, Localizations.localeOf(context).languageCode),
+        packPages: packPages,
       ),
     );
   }

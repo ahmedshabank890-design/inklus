@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -7,6 +10,8 @@ import '../models/id.dart';
 import '../models/page.dart';
 import '../models/template.dart';
 import '../models/text_item.dart';
+import 'app_paths.dart';
+import 'file_utils.dart';
 
 /// Un cuaderno listo para usar: un pack de páginas ya montadas.
 ///
@@ -36,11 +41,20 @@ class NotebookPack {
 
 /// Una página de un pack: su plantilla de fondo y las cajas de texto que lleva.
 class PackPage {
-  const PackPage({required this.template, required this.name, required this.items});
+  const PackPage({
+    required this.template,
+    required this.name,
+    required this.items,
+    required this.images,
+  });
 
   final TemplateType template;
   final Map<String, String> name;
   final List<PackItem> items;
+
+  /// Imagen de plantilla por idioma (`assets/packs/images/...`). La página se
+  /// crea con esa imagen como fondo fijo; si falta, queda la plantilla normal.
+  final Map<String, String> images;
 
   String pageName(String language, int index) =>
       name[language] ?? name['es'] ?? 'Página ${index + 1}';
@@ -91,6 +105,7 @@ abstract final class NotebookPacks {
                 PackPage(
                   template: templateTypeFromName(page['template'] as String? ?? 'ruled'),
                   name: _strings(page['name']),
+                  images: _strings(page['images']),
                   items: [
                     for (final item in (page['items'] as List<dynamic>? ?? const []))
                       if (item is Map<String, dynamic>)
@@ -114,16 +129,19 @@ abstract final class NotebookPacks {
 
   /// Convierte un pack en las páginas que espera `StorageService.createNotebook`.
   ///
-  /// No toca nada más: son objetos `Page` normales, con la misma plantilla y
-  /// las mismas cajas de texto que crearía el usuario a mano.
-  static List<Page> buildPages(NotebookPack pack, String language) {
+  /// Una página con imagen se crea con esa imagen como fondo fijo (el mismo
+  /// `PageTemplate.image` que produce el selector de plantillas al elegir una
+  /// foto), copiada antes a la carpeta de plantillas de la app. La capa de
+  /// tinta queda libre: la estructura de la página es el fondo, no trazos.
+  static Future<List<Page>> buildPages(NotebookPack pack, String language) async {
     final pages = <Page>[];
     for (var index = 0; index < pack.pages.length; index++) {
       final source = pack.pages[index];
+      final template = await _templateFor(source, language) ?? PageTemplate(type: source.template);
       final page = Page.blank(
         id: newId('page'),
         name: source.pageName(language, index),
-        template: PageTemplate(type: source.template),
+        template: template,
       );
       for (final item in source.items) {
         final text = item.resolve(language);
@@ -143,6 +161,44 @@ abstract final class NotebookPacks {
       pages.add(page);
     }
     return pages;
+  }
+
+  /// Copia la imagen del pack a la app (una sola vez) y devuelve su plantilla.
+  static Future<PageTemplate?> _templateFor(PackPage page, String language) async {
+    final asset = page.images[language] ?? page.images['es'];
+    if (asset == null || asset.isEmpty) return null;
+    try {
+      final bytes = await rootBundle.load(asset);
+      final data = bytes.buffer.asUint8List();
+      final image = await decodeImage(data);
+      if (image == null) return null;
+      final root = await AppPaths.root();
+      final directory = Directory('${root.path}/templates/packs');
+      final file = File('${directory.path}/${asset.split('/').last}');
+      if (!await file.exists()) {
+        await writeAtomic(file, data);
+      }
+      return PageTemplate.image(file.path, image.$1, image.$2);
+    } catch (_) {
+      // Sin imagen (pack a medio instalar, archivo dañado): la página sale con
+      // su plantilla normal en vez de romper la creación del cuaderno.
+      return null;
+    }
+  }
+
+  /// Ancho y alto de una imagen en píxeles.
+  static Future<(int, int)?> decodeImage(List<int> bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(Uint8List.fromList(bytes));
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final size = (image.width, image.height);
+      image.dispose();
+      codec.dispose();
+      return size;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Map<String, String> _strings(Object? value) {

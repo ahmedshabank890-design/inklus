@@ -90,6 +90,7 @@ flutter:
   assets:
     - assets/stickers/
     - assets/packs/
+    - assets/packs/images/
     - third_party_licenses/
 
   # Fuentes para las cajas de texto (licencia OFL: third_party_licenses/).
