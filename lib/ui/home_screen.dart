@@ -16,6 +16,7 @@ import '../models/note.dart';
 import '../models/id.dart';
 import '../models/image_item.dart';
 import '../models/stroke.dart';
+import '../models/template.dart';
 import '../services/drive_sync_service.dart';
 import '../services/export_service.dart';
 import '../services/ocr_service.dart';
@@ -1567,7 +1568,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         controller: _controller,
         imageService: _imageService,
         templateLibrary: _templateLibrary,
+        onApplyToAllPages: _applyPaperToWholeNotebook,
       );
+
+  /// Pone el mismo papel en todas las páginas y lo guarda como papel del
+  /// cuaderno, para que las páginas nuevas salgan ya con él.
+  Future<void> _applyPaperToWholeNotebook(PageTemplate template) async {
+    _controller.applyTemplateToAllPages(template);
+    final notebook = await _storage.loadNotebook(widget.notebookId);
+    if (notebook == null) return;
+    notebook.defaultTemplate = template;
+    await _storage.saveNotebook(notebook);
+  }
 
   /// ☁️ Estado de sincronización del cuaderno + acceso al menú de Drive.
   Widget _buildCloudButton() {

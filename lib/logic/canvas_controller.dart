@@ -1399,6 +1399,18 @@ class CanvasController extends _CanvasCore
   // Páginas
   // ------------------------------------------------------------------
 
+  /// Aplica [template] a todas las páginas del cuaderno abierto.
+  ///
+  /// Es el "poner el mismo papel en todo el cuaderno" de una vez, en lugar de
+  /// página a página. No toca los trazos ni las cajas de texto: solo el fondo.
+  void applyTemplateToAllPages(PageTemplate template) {
+    for (final page in _note.pages) {
+      page.template = template;
+    }
+    _touch();
+    notifyListeners();
+  }
+
   void addPage() {
     final newPage = Page.blank(
       name: 'Página ${pageCount + 1}',

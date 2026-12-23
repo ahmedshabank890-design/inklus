@@ -31,6 +31,7 @@ import 'pdf_pages.dart';
 /// y el tamaño de la hoja (para plantillas finitas).
 Future<void> showTemplatePicker(
   BuildContext context, {
+  Future<void> Function(PageTemplate template)? onApplyToAllPages,
   required CanvasController controller,
   required ImageService imageService,
   required TemplateLibraryService templateLibrary,
@@ -43,6 +44,7 @@ Future<void> showTemplatePicker(
       controller: controller,
       imageService: imageService,
       templateLibrary: templateLibrary,
+      onApplyToAllPages: onApplyToAllPages,
     ),
   );
 }
@@ -52,10 +54,15 @@ class _TemplateSheet extends StatefulWidget {
   final ImageService imageService;
   final TemplateLibraryService templateLibrary;
 
+  /// Si se pasa, el selector ofrece aplicar el papel a todas las páginas del
+  /// cuaderno (y el editor lo guarda como papel por defecto).
+  final Future<void> Function(PageTemplate template)? onApplyToAllPages;
+
   const _TemplateSheet({
     required this.controller,
     required this.imageService,
     required this.templateLibrary,
+    this.onApplyToAllPages,
   });
 
   @override
@@ -109,6 +116,20 @@ class _TemplateSheetState extends State<_TemplateSheet> {
               title: context.l10n.marketTemplates,
               subtitle: context.l10n.tplInfiniteHint,
             ),
+            if (widget.onApplyToAllPages != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.layers_outlined, size: 18),
+                  label: const Text('Aplicar este papel a todas las páginas'),
+                  onPressed: () async {
+                    final template = widget.controller.page.template;
+                    widget.controller.applyTemplateToAllPages(template);
+                    await widget.onApplyToAllPages!(template);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                ),
+              ),
 
             PaperPicker(
               selected: current.type,

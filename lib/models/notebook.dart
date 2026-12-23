@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'note.dart';
+import 'template.dart';
 import 'id.dart';
 
 /// Un cuaderno que contiene uno o más apuntes (notes).
@@ -28,6 +29,10 @@ class Notebook {
   /// Etiquetas del cuaderno (para organización y filtrado).
   List<String> tags;
 
+  /// Papel por defecto del cuaderno: el que se aplica a todas las páginas y
+  /// heredan las nuevas. null = cada página lleva el suyo.
+  PageTemplate? defaultTemplate;
+
   /// Lista de apuntes que contiene este cuaderno.
   final List<Note> notes;
 
@@ -39,6 +44,7 @@ class Notebook {
     this.coverImagePath,
     this.sticker,
     List<String>? tags,
+    this.defaultTemplate,
     List<Note>? notes,
   })  : tags = tags ?? [],
         notes = notes ?? [];
@@ -84,6 +90,9 @@ class Notebook {
         coverStyle: json['coverStyle'] as String? ?? 'simple',
         coverImagePath: json['coverImagePath'] as String?,
         sticker: json['sticker'] as String?,
+        defaultTemplate: json['defaultTemplate'] is Map<String, dynamic>
+            ? PageTemplate.fromJson(json['defaultTemplate'] as Map<String, dynamic>)
+            : null,
         tags: (json['tags'] as List? ?? [])
             .map((t) => t as String)
             .toList(),
@@ -104,6 +113,7 @@ class Notebook {
         if (coverImagePath != null) 'coverImagePath': coverImagePath,
         'sticker': ?sticker,
         if (tags.isNotEmpty) 'tags': tags,
+        if (defaultTemplate != null) 'defaultTemplate': defaultTemplate!.toJson(),
       };
 
   /// Serializa el Notebook con los metadatos básicos de cada note
