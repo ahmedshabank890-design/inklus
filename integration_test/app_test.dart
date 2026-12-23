@@ -16,6 +16,7 @@ import 'package:inklus/services/app_paths.dart';
 import 'package:inklus/services/pdf_import_service.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:inklus/services/storage_service.dart';
+import 'package:inklus/services/study_timer_service.dart';
 import 'package:inklus/ui/canvas/drawing_canvas.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,6 +117,72 @@ void main() {
     await tester.binding.handlePopRoute();
     await waitFor(tester, find.text('Mis cuadernos'));
     expect(find.text('Todos tus cuadernos están en carpetas'), findsOneWidget);
+  });
+
+
+  testWidgets('cronómetro de estudio: sesión, estadística y guardado', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const InklusApp(locale: Locale('es')));
+    await waitFor(tester, find.text('Saltar'));
+    await tester.tap(find.text('Saltar'));
+    await waitFor(tester, find.text('Mis cuadernos'));
+
+    // Reloj falso: la sesión se mide con la hora del dispositivo, así que en
+    // la prueba se adelanta a mano en vez de esperar 15 minutos.
+    final service = StudyTimerService.instance;
+    var fakeNow = DateTime.now();
+    service.clock = () => fakeNow;
+    addTearDown(() => service.clock = DateTime.now);
+
+    // 1. Abrir el cronómetro desde la barra lateral.
+    await tester.tap(find.text('Temporizador de estudio'));
+    await waitFor(tester, find.text('Empezar'));
+    expect(find.text('25:00'), findsOneWidget);
+
+    // 2. Empezar y avanzar 90 s: la cuenta atrás baja y sigue en marcha.
+    await tester.tap(find.text('Empezar'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(service.running, isTrue);
+    fakeNow = fakeNow.add(const Duration(seconds: 90));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('23:30'), findsOneWidget);
+
+    // 3. Pausar congela la cuenta.
+    await tester.tap(find.text('Pausar'));
+    await tester.pump(const Duration(milliseconds: 300));
+    fakeNow = fakeNow.add(const Duration(minutes: 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('23:30'), findsOneWidget);
+    expect(find.text('En pausa'), findsOneWidget);
+
+    // 4. Terminar guarda lo estudiado y lo cuenta en las estadísticas.
+    await tester.tap(find.text('Terminar'));
+    await waitFor(tester, find.textContaining('Guardado'));
+    expect(service.sessions, hasLength(1));
+    expect(service.sessions.single.seconds, 90);
+    expect(service.todaySeconds, 90);
+    expect(service.streakDays, 1);
+    expect(File('${data.path}/study_timer.json').existsSync(), isTrue);
+    expect(find.text('1 min'), findsWidgets);
+
+    // 5. Un bloque que llega al final se guarda como completado y avisa.
+    await tester.tap(find.text('15 min'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Empezar'));
+    await tester.pump(const Duration(milliseconds: 300));
+    fakeNow = fakeNow.add(const Duration(minutes: 15));
+    await tester.pump(const Duration(seconds: 2));
+    await waitFor(tester, find.textContaining('Bloque completado'));
+    expect(service.sessions, hasLength(2));
+    expect(service.sessions.last.completed, isTrue);
+    expect(service.sessions.last.seconds, 900);
+    expect(service.running, isFalse);
+    // 1 min + 15 min de hoy.
+    expect(service.todaySeconds, 990);
+    expect(find.text('16 min'), findsWidgets);
   });
 
   // El rasterizado de PDF necesita el plugin nativo: solo corre aquí.
