@@ -164,77 +164,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Future<void> _openSearch() async {
     final document = _document;
     if (document == null) return;
-    final controller = TextEditingController();
     final page = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setSheet) {
-          var hits = const <PdfSearchHit>[];
-          var searching = false;
-          final query = controller.text.trim();
-          if (query.isNotEmpty && !searching) {
-            searching = true;
-            document.search(query).then((found) {
-              if (context.mounted) setSheet(() => hits = found);
-            });
-          }
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.7,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(Spacing.lg),
-                    child: TextField(
-                      controller: controller,
-                      autofocus: true,
-                      onChanged: (_) => setSheet(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Buscar en el documento',
-                        prefixIcon: Icon(Icons.search_rounded),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: hits.isEmpty
-                        ? Center(
-                            child: Text(
-                              query.isEmpty
-                                  ? 'Escribe algo para buscar'
-                                  : (searching ? 'Buscando…' : 'Sin resultados'),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: hits.length,
-                            itemBuilder: (context, i) => ListTile(
-                              dense: true,
-                              leading: CircleAvatar(
-                                radius: 16,
-                                child: Text('${hits[i].page + 1}', style: const TextStyle(fontSize: 11)),
-                              ),
-                              title: Text(
-                                hits[i].snippet,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () => Navigator.pop(context, hits[i].page),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+      builder: (context) => _SearchSheet(document: document),
     );
-    controller.dispose();
     if (page != null) _goTo(page);
   }
 
@@ -298,12 +233,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     },
                   ),
                 ),
-                // Zonas para pasar de página sin salir del documento.
+                // Zonas para pasar de página: un cuarto del ancho a cada lado.
                 Positioned(
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: 56,
+                  width: MediaQuery.of(context).size.width * 0.22,
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
                     onTap: () => _goTo(_index - 1),
@@ -313,7 +248,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   right: 0,
                   top: 0,
                   bottom: 0,
-                  width: 56,
+                  width: MediaQuery.of(context).size.width * 0.22,
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
                     onTap: () => _goTo(_index + 1),
@@ -381,5 +316,104 @@ class _ThumbState extends State<_Thumb> {
       );
     }
     return RawImage(image: image, fit: BoxFit.cover);
+  }
+}
+
+/// Hoja de búsqueda: escribe, busca en todas las páginas y salta al resultado.
+class _SearchSheet extends StatefulWidget {
+  const _SearchSheet({required this.document});
+
+  final PdfReaderDocument document;
+
+  @override
+  State<_SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<_SearchSheet> {
+  final TextEditingController _query = TextEditingController();
+  List<PdfSearchHit> _hits = const [];
+  bool _searching = false;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final generation = ++_generation;
+    final text = _query.text.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _hits = const [];
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    final hits = await widget.document.search(text);
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _hits = hits;
+      _searching = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(Spacing.lg),
+              child: TextField(
+                controller: _query,
+                autofocus: true,
+                onChanged: (_) => _search(),
+                decoration: const InputDecoration(
+                  labelText: 'Buscar en el documento',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _hits.isEmpty
+                  ? Center(
+                      child: Text(
+                        _query.text.trim().isEmpty
+                            ? 'Escribe algo para buscar'
+                            : (_searching ? 'Buscando…' : 'Sin resultados'),
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _hits.length,
+                      itemBuilder: (context, i) => ListTile(
+                        dense: true,
+                        leading: CircleAvatar(
+                          radius: 16,
+                          child: Text(
+                            '${_hits[i].page + 1}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        title: Text(
+                          _hits[i].snippet,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => Navigator.pop(context, _hits[i].page),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

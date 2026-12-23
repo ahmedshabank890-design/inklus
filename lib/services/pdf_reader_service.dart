@@ -73,8 +73,8 @@ class PdfReaderDocument {
     final cached = _texts[page];
     if (cached != null) return cached;
     try {
-      final text = await document.pages[page].loadText();
-      final value = text?.fullText ?? '';
+      final structured = await document.pages[page].loadStructuredText();
+      final value = structured.fullText;
       _texts[page] = value;
       return value;
     } catch (error) {
