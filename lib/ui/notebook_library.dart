@@ -21,6 +21,7 @@ import 'widgets/stickers.dart';
 import 'widgets/tag_editor_sheet.dart';
 import 'create_notebook_screen.dart';
 import 'settings_screen.dart';
+import 'decks_screen.dart';
 import 'study_timer_screen.dart';
 import 'tasks_screen.dart';
 import 'widgets/notebook_covers.dart';
@@ -780,6 +781,11 @@ class _NotebookLibraryScreenState extends State<NotebookLibraryScreen> {
           Navigator.of(
             context,
           ).push(MaterialPageRoute(builder: (_) => const StudyTimerScreen()));
+        }),
+        tile(Icons.style_outlined, 'Tarjetas', false, () {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const DecksScreen()));
         }),
         tile(Icons.storefront_outlined, context.l10n.marketTitle, false, () {
           Navigator.of(

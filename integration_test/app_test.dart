@@ -16,6 +16,7 @@ import 'package:inklus/services/app_paths.dart';
 import 'package:inklus/services/pdf_import_service.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:inklus/services/storage_service.dart';
+import 'package:inklus/services/decks_service.dart';
 import 'package:inklus/services/study_timer_service.dart';
 import 'package:inklus/ui/canvas/drawing_canvas.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -183,6 +184,60 @@ void main() {
     // 1 min + 15 min de hoy.
     expect(service.todaySeconds, 990);
     expect(find.text('16 min'), findsWidgets);
+  });
+
+
+  testWidgets('tarjetas: mazo, tarjeta escrita y repaso con FSRS', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const InklusApp(locale: Locale('es')));
+    await waitFor(tester, find.text('Saltar'));
+    await tester.tap(find.text('Saltar'));
+    await waitFor(tester, find.text('Mis cuadernos'));
+
+    // 1. Abrir las tarjetas y crear un mazo.
+    await tester.tap(find.text('Tarjetas'));
+    await waitFor(tester, find.text('Nuevo mazo'));
+    expect(find.text('Todavía no hay mazos'), findsOneWidget);
+    await tester.tap(find.text('Nuevo mazo'));
+    await waitFor(tester, find.byType(AlertDialog));
+    await tester.enterText(find.byType(TextField).last, 'Biología');
+    await tester.pump();
+    await tester.tap(find.text('Crear'));
+    await waitFor(tester, find.text('Biología'));
+
+    // 2. Escribir una tarjeta a mano.
+    await tester.tap(find.text('Biología'));
+    await waitFor(tester, find.text('Nueva tarjeta'));
+    await tester.tap(find.text('Nueva tarjeta'));
+    await waitFor(tester, find.byType(AlertDialog));
+    await tester.enterText(find.byType(TextField).at(0), '¿Qué es la mitosis?');
+    await tester.enterText(find.byType(TextField).at(1), 'La división de la célula');
+    await tester.pump();
+    await tester.tap(find.text('Guardar'));
+    await waitFor(tester, find.text('¿Qué es la mitosis?'));
+
+    // 3. Repasar: la tarjeta nueva toca hoy, se enseña la respuesta y se
+    //    califica en la escala de cuatro.
+    await tester.tap(find.textContaining('Repasar ('));
+    await waitFor(tester, find.text('Mostrar respuesta'));
+    await tester.tap(find.text('Mostrar respuesta'));
+    await waitFor(tester, find.textContaining('Fácil'));
+    expect(find.textContaining('Otra vez'), findsOneWidget);
+    expect(find.textContaining('Difícil'), findsOneWidget);
+    expect(find.textContaining('Bien'), findsOneWidget);
+    await tester.tap(find.textContaining('Bien'));
+    await waitFor(tester, find.text('Repaso terminado'));
+
+    // 4. El planificador movió la fecha y quedó guardado en disco.
+    final service = DecksService.instance;
+    expect(service.decks.single.name, 'Biología');
+    expect(service.cards.single.front, '¿Qué es la mitosis?');
+    expect(service.cards.single.card.due.isAfter(DateTime.now().toUtc()), isTrue);
+    expect(service.dueCards().isEmpty, isTrue);
+    expect(File('${data.path}/decks.json').existsSync(), isTrue);
   });
 
   // El rasterizado de PDF necesita el plugin nativo: solo corre aquí.
