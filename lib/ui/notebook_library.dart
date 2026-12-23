@@ -21,6 +21,7 @@ import 'widgets/stickers.dart';
 import 'widgets/tag_editor_sheet.dart';
 import 'create_notebook_screen.dart';
 import 'settings_screen.dart';
+import 'tasks_screen.dart';
 import 'widgets/notebook_covers.dart';
 import 'widgets/dialogs.dart';
 import '../theme_controller.dart';
@@ -768,6 +769,11 @@ class _NotebookLibraryScreenState extends State<NotebookLibraryScreen> {
           endIndent: Spacing.xl,
           color: inklus.onCover.withValues(alpha: 0.25),
         ),
+        tile(Icons.checklist_rounded, 'Tareas y horario', false, () {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const TasksScreen()));
+        }),
         tile(Icons.storefront_outlined, context.l10n.marketTitle, false, () {
           Navigator.of(
             context,
