@@ -19,6 +19,7 @@ import 'package:inklus/services/storage_service.dart';
 import 'package:inklus/services/decks_service.dart';
 import 'package:inklus/services/study_timer_service.dart';
 import 'package:inklus/ui/canvas/drawing_canvas.dart';
+import 'package:inklus/ui/pdf_reader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -279,6 +280,56 @@ void main() {
     for (final page in pages) {
       expect(page.template.type, notebook.defaultTemplate!.type);
     }
+  });
+
+
+  testWidgets('lector de PDF: abrir, pasar de página y buscar', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+
+    // Un PDF de tres páginas con una palabra reconocible en cada una.
+    final doc = pw.Document();
+    for (final word in ['mitocondria', 'cloroplasto', 'ribosoma']) {
+      doc.addPage(
+        pw.Page(
+          build: (_) => pw.Center(child: pw.Text('La $word es la clave')),
+        ),
+      );
+    }
+    final dir = Directory.systemTemp.createTempSync('inklus_reader_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/lectura.pdf')..writeAsBytesSync(await doc.save());
+
+    await tester.pumpWidget(MaterialApp(home: PdfReaderScreen(path: file.path)));
+    await waitFor(tester, find.textContaining('Página 1 de 3'));
+
+    // La imagen de la página se dibuja de verdad.
+    await waitFor(tester, find.byType(Image));
+
+    // Zona derecha: página siguiente. Zona izquierda: anterior.
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    await tester.tapAt(Offset(size.width * 0.9, size.height * 0.5));
+    await waitFor(tester, find.textContaining('Página 2 de 3'));
+    await tester.tapAt(Offset(size.width * 0.1, size.height * 0.5));
+    await waitFor(tester, find.textContaining('Página 1 de 3'));
+
+    // Búsqueda de texto: encuentra la palabra de la tercera página y salta.
+    await tester.tap(find.byTooltip('Buscar'));
+    await waitFor(tester, find.byType(TextField));
+    await tester.enterText(find.byType(TextField).last, 'ribosoma');
+    await tester.pump(const Duration(milliseconds: 400));
+    await waitFor(tester, find.textContaining('ribosoma es la clave'));
+    await tester.tap(find.textContaining('ribosoma es la clave').last);
+    await waitFor(tester, find.textContaining('Página 3 de 3'));
+
+    // Miniaturas: la rejilla se abre y lleva a la página elegida.
+    await tester.tap(find.byTooltip('Miniaturas'));
+    await waitFor(tester, find.text('Miniaturas'));
+    await tester.tap(find.text('1').last);
+    await tester.pump(const Duration(milliseconds: 600));
+    await waitFor(tester, find.textContaining('Página 1 de 3'));
   });
 
   // El rasterizado de PDF necesita el plugin nativo: solo corre aquí.

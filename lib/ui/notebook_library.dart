@@ -5,6 +5,7 @@ import '../models/page.dart' as models;
 
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +23,7 @@ import 'widgets/tag_editor_sheet.dart';
 import 'create_notebook_screen.dart';
 import 'settings_screen.dart';
 import 'decks_screen.dart';
+import 'pdf_reader_screen.dart';
 import 'study_timer_screen.dart';
 import 'tasks_screen.dart';
 import 'widgets/notebook_covers.dart';
@@ -211,6 +213,23 @@ class _NotebookLibraryScreenState extends State<NotebookLibraryScreen> {
     } catch (e) {
       _snack(
         e is FormatException ? userError(l10n, e) : l10n.libImportError('$e'),
+      );
+    }
+  }
+
+  /// Abre un PDF del dispositivo en el lector (no lo importa al cuaderno).
+  Future<void> _openPdfReader() async {
+    try {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      final path = file?.path;
+      if (path == null || !mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PdfReaderScreen(path: path)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo abrir el archivo: $error')),
       );
     }
   }
@@ -787,6 +806,7 @@ class _NotebookLibraryScreenState extends State<NotebookLibraryScreen> {
             context,
           ).push(MaterialPageRoute(builder: (_) => const DecksScreen()));
         }),
+        tile(Icons.picture_as_pdf_outlined, 'Leer un PDF', false, _openPdfReader),
         tile(Icons.storefront_outlined, context.l10n.marketTitle, false, () {
           Navigator.of(
             context,
