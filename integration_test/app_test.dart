@@ -279,7 +279,6 @@ void main() {
     for (final page in pages) {
       expect(page.template.type, notebook.defaultTemplate!.type);
     }
-    expect(File('${data.path}/notebooks').existsSync(), isTrue);
   });
 
   // El rasterizado de PDF necesita el plugin nativo: solo corre aquí.

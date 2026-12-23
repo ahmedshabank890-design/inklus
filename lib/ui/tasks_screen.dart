@@ -11,7 +11,11 @@ import 'theme/tokens.dart';
 /// archivo de datos: no cambia el canvas, ni los cuadernos, ni cómo se guardan
 /// las notas. Si se quita esta pantalla, la app queda como estaba.
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key});
+  const TasksScreen({super.key, this.initialTab = 0});
+
+  /// Pestaña inicial: 0 = tareas, 1 = horario. Solo lo usa el arranque de
+  /// capturas (`lib/dev/shot_entry.dart`).
+  final int initialTab;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
@@ -19,7 +23,8 @@ class TasksScreen extends StatefulWidget {
 
 class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStateMixin {
   final TasksService _service = TasksService.instance;
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+  late final TabController _tabs =
+      TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1));
 
   static const _weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   static const _months = [

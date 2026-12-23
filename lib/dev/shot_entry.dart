@@ -30,6 +30,7 @@ Future<void> maybeOpenShotScreen() async {
   if (navigator == null) return;
   final Widget screen = switch (kShotScreen) {
     'tasks' => const TasksScreen(),
+    'timetable' => const TasksScreen(initialTab: 1),
     'decks' => const DecksScreen(),
     _ => const StudyTimerScreen(),
   };
